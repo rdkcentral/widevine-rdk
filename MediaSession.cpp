@@ -256,15 +256,17 @@ void MediaKeySession::Run(const IMediaKeySessionCallback *f_piMediaKeySessionCal
     cout << "\n[RDK_LOG]" << __FILE__ << "(" << __LINE__ << ")" << __FUNCTION__ << "\tCalling generateRequest() with \tSessionId: " << m_sessionId.c_str() << "\tInitDataType: " << m_initDataType << "\tInitData: " << m_initData << endl;
 #endif
 
-    widevine::Cdm::Status status = m_cdm->generateRequest(m_sessionId, m_initDataType, m_initData);
+    if (!(m_initData.empty() && (m_licenseType == widevine::Cdm::kPersistentLicense))) {
+      widevine::Cdm::Status status = m_cdm->generateRequest(m_sessionId, m_initDataType, m_initData);
 
 #if defined(DEBUG)
-    cout << "\n[RDK_LOG]" << __FILE__ << "(" << __LINE__ << ")" << __FUNCTION__ << "\tStatus of generateRequest: " << status << endl;
+      cout << "\n[RDK_LOG]" << __FILE__ << "(" << __LINE__ << ")" << __FUNCTION__ << "\tStatus of generateRequest: " << status << endl;
 #endif
 
-    if (widevine::Cdm::kSuccess != status) {
-       printf("generateRequest failed\n");
-       m_piCallback->OnError(0, CDMi_S_FALSE, "generateRequest");
+      if (widevine::Cdm::kSuccess != status) {
+        printf("generateRequest failed\n");
+        m_piCallback->OnError(0, CDMi_S_FALSE, "generateRequest");
+      }
     }
   }
   else {
@@ -638,8 +640,13 @@ CDMi_RESULT MediaKeySession::Init(
   if (f_pbInitData && f_cbInitData)
     m_initData.assign((const char*) f_pbInitData, f_cbInitData);
 
-  if (f_pbCDMData && f_cbCDMData)
-    m_CDMData.assign((const char*) f_pbCDMData, f_cbCDMData);
+  if (f_pbCDMData && f_cbCDMData) {
+    if (!(m_initData.empty() && (m_licenseType == widevine::Cdm::kPersistentLicense))) {
+      m_CDMData.assign((const char*) f_pbCDMData, f_cbCDMData);
+    } else {
+      m_sessionId.assign((const char*) f_pbCDMData, f_cbCDMData);
+    }
+  }
 #if defined(DEBUG)
   EXT_WV;
 #endif
